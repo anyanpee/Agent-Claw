@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Agent CLAW</string>
+    <string name="title_activity_main">Agent CLAW</string>
+    <string name="package_name">com.agentclaw.app</string>
+    <string name="custom_url_scheme">com.agentclaw.app</string>
+</resources>

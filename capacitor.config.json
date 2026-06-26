@@ -1,0 +1,10 @@
+{
+  "appId": "com.agentclaw.app",
+  "appName": "Agent CLAW",
+  "webDir": "www",
+  "server": {
+    "url": "http://54.189.25.225:8000",
+    "cleartext": true
+  }
+}
+
