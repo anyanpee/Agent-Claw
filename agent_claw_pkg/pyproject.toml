@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentclaw-anyanpee"
+version = "1.0.0"
+description = "An elite autonomous coding and DevOps agent powered by Gemini 2.5 Flash"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = [
+    "google-genai>=2.0.0",
+    "requests>=2.28.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+]
+
+[project.scripts]
+agent = "agent_claw.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["agent_claw*"]

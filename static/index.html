@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGENT CLAW</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+    :root {
+      --green: #00ff88;
+      --blue: #00d4ff;
+      --orange: #ff8800;
+      --bg: #040a0f;
+      --bg2: #070f17;
+      --bg3: #0a1520;
+      --border: #0d2535;
+      --text: #c8d8e8;
+      --dim: #3a5a70;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* HEADER */
+    header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .logo { display: flex; align-items: center; gap: 14px; }
+
+    .logo-icon {
+      width: 42px; height: 42px;
+      border: 2px solid var(--green);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 0 12px rgba(0,255,136,0.3);
+      animation: pulse 3s infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 12px rgba(0,255,136,0.3); }
+      50%      { box-shadow: 0 0 24px rgba(0,255,136,0.6); }
+    }
+
+    .logo-text h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      background: linear-gradient(90deg, var(--green), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .logo-text p { font-size: 10px; color: var(--dim); letter-spacing: 2px; margin-top: 2px; }
+
+    .header-right { display: flex; align-items: center; gap: 16px; }
+
+    .model-tag {
+      font-size: 10px; color: var(--blue); letter-spacing: 1px;
+      border: 1px solid rgba(0,212,255,0.2);
+      padding: 3px 10px; border-radius: 4px;
+    }
+
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; letter-spacing: 1px;
+      padding: 4px 12px; border-radius: 20px;
+      border: 1px solid var(--border); background: var(--bg3);
+    }
+
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--dim); transition: all 0.3s;
+    }
+
+    .status-dot.online {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 2s infinite;
+    }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* TOOLS BAR */
+    .tools-bar {
+      background: var(--bg3);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 24px;
+      display: flex; gap: 8px; flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .tool-tag {
+      font-size: 10px; color: var(--dim);
+      border: 1px solid var(--border);
+      padding: 2px 8px; border-radius: 3px; letter-spacing: 1px;
+      transition: all 0.2s; cursor: pointer; position: relative;
+    }
+
+    .tool-tag:hover { color: var(--green); border-color: var(--green); }
+
+    /* TOOLTIP */
+    .tooltip {
+      position: fixed;
+      background: var(--bg2);
+      border: 1px solid var(--green);
+      border-radius: 6px;
+      padding: 14px 16px;
+      width: 260px;
+      z-index: 1000;
+      box-shadow: 0 0 24px rgba(0,255,136,0.15);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .tooltip.show { opacity: 1; }
+
+    .tooltip-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 11px;
+      color: var(--green);
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+
+    .tooltip-desc {
+      font-size: 11px;
+      color: var(--text);
+      line-height: 1.6;
+      margin-bottom: 10px;
+    }
+
+    .tooltip-examples { display: flex; flex-direction: column; gap: 4px; }
+
+    .tooltip-example {
+      font-size: 10px;
+      color: var(--blue);
+      border: 1px solid rgba(0,212,255,0.15);
+      padding: 4px 8px;
+      border-radius: 3px;
+      cursor: pointer;
+      pointer-events: all;
+      transition: all 0.15s;
+    }
+
+    .tooltip-example:hover {
+      background: rgba(0,212,255,0.08);
+      border-color: var(--blue);
+    }
+
+    /* MESSAGES */
+    #messages {
+      flex: 1; overflow-y: auto;
+      padding: 20px 24px;
+      display: flex; flex-direction: column; gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    #messages::-webkit-scrollbar { width: 4px; }
+    #messages::-webkit-scrollbar-track { background: var(--bg); }
+    #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .msg-wrap { display: flex; flex-direction: column; gap: 4px; max-width: 85%; }
+    .msg-wrap.user  { align-self: flex-end;  align-items: flex-end; }
+    .msg-wrap.agent { align-self: flex-start; }
+    .msg-wrap.tool  { align-self: flex-start; }
+
+    .msg-label { font-size: 10px; letter-spacing: 2px; color: var(--dim); }
+    .msg-wrap.user  .msg-label { color: rgba(0,255,136,0.5); }
+    .msg-wrap.agent .msg-label { color: rgba(0,212,255,0.5); }
+    .msg-wrap.tool  .msg-label { color: rgba(255,136,0,0.5); }
+
+    .msg {
+      padding: 12px 16px; border-radius: 6px;
+      font-size: 13px; line-height: 1.7;
+      white-space: pre-wrap; word-break: break-word;
+    }
+
+    .msg-wrap.user .msg {
+      background: linear-gradient(135deg, #0a1f12, #0d2a1a);
+      border: 1px solid rgba(0,255,136,0.2);
+      border-radius: 6px 6px 2px 6px; color: #a0ffcc;
+    }
+
+    .msg-wrap.agent .msg {
+      background: linear-gradient(135deg, #080f1a, #0a1525);
+      border: 1px solid rgba(0,212,255,0.15);
+      border-radius: 2px 6px 6px 6px; color: var(--text);
+    }
+
+    .msg-wrap.tool .msg {
+      background: linear-gradient(135deg, #120d00, #1a1200);
+      border: 1px solid rgba(255,136,0,0.2);
+      border-radius: 6px; color: #ffcc80; font-size: 12px;
+    }
+
+    /* TYPING */
+    .typing {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 16px;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: 6px; width: fit-content;
+    }
+
+    .typing span {
+      width: 6px; height: 6px;
+      background: var(--blue); border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%,60%,100% { transform: translateY(0); opacity:0.4; }
+      30%          { transform: translateY(-6px); opacity:1; }
+    }
+
+    /* INPUT */
+    #input-area {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      background: var(--bg2);
+      display: flex; gap: 12px; align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .input-wrap { flex: 1; position: relative; }
+
+    .corner {
+      position: absolute; width: 10px; height: 10px;
+    }
+    .corner.tl { top:0; left:0; border-top: 1px solid var(--green); border-left: 1px solid var(--green); }
+    .corner.br { bottom:0; right:0; border-bottom: 1px solid var(--green); border-right: 1px solid var(--green); }
+
+    #input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 13px;
+      resize: none; outline: none;
+      transition: border-color 0.2s;
+      min-height: 48px; max-height: 120px;
+    }
+
+    #input:focus { border-color: rgba(0,255,136,0.4); }
+    #input::placeholder { color: var(--dim); }
+
+    #send {
+      background: linear-gradient(135deg, #00aa55, #00cc66);
+      color: #000; border: none; border-radius: 4px;
+      padding: 0 20px;
+      font-family: 'Orbitron', monospace;
+      font-size: 11px; font-weight: 700; letter-spacing: 2px;
+      cursor: pointer; transition: all 0.2s;
+      white-space: nowrap; height: 48px;
+    }
+
+    #send:hover:not(:disabled) {
+      background: linear-gradient(135deg, #00cc66, #00ff88);
+      box-shadow: 0 0 16px rgba(0,255,136,0.4);
+    }
+
+    #send:disabled {
+      background: var(--bg3); color: var(--dim);
+      cursor: not-allowed; border: 1px solid var(--border);
+    }
+
+    /* WELCOME */
+    .welcome { text-align: center; padding: 40px 20px; color: var(--dim); }
+
+    .welcome h2 {
+      font-family: 'Orbitron', monospace;
+      font-size: 28px; font-weight: 900; letter-spacing: 8px;
+      background: linear-gradient(90deg, var(--green), var(--blue));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; margin-bottom: 12px;
+    }
+
+    .welcome p { font-size: 12px; letter-spacing: 1px; line-height: 2; }
+
+    .examples { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+    .chip {
+      font-size: 11px; border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 20px;
+      cursor: pointer; transition: all 0.2s; color: var(--dim);
+    }
+
+    .chip:hover { border-color: var(--green); color: var(--green); box-shadow: 0 0 8px rgba(0,255,136,0.2); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">
+        <h1>AGENT CLAW</h1>
+        <p>AUTONOMOUS ENGINEERING SYSTEM</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="model-tag">GEMINI 2.5 FLASH</div>
+      <div class="status-pill">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">OFFLINE</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="tools-bar">
+    <span class="tool-tag" data-tool="FILE_OPS">FILE_OPS</span>
+    <span class="tool-tag" data-tool="SHELL">SHELL</span>
+    <span class="tool-tag" data-tool="GIT">GIT</span>
+    <span class="tool-tag" data-tool="DOCKER">DOCKER</span>
+    <span class="tool-tag" data-tool="TERRAFORM">TERRAFORM</span>
+    <span class="tool-tag" data-tool="HTTP">HTTP</span>
+    <span class="tool-tag" data-tool="PYTEST">PYTEST</span>
+    <span class="tool-tag" data-tool="PIP">PIP</span>
+    <span class="tool-tag" data-tool="ENV_CONFIG">ENV_CONFIG</span>
+    <span class="tool-tag" data-tool="SEARCH">SEARCH</span>
+  </div>
+
+  <div class="tooltip" id="tooltip">
+    <div class="tooltip-title" id="tooltip-title"></div>
+    <div class="tooltip-desc" id="tooltip-desc"></div>
+    <div class="tooltip-examples" id="tooltip-examples"></div>
+  </div>
+
+  <div id="messages">
+    <div class="welcome">
+      <h2>AGENT CLAW</h2>
+      <p>Elite autonomous coding &amp; DevOps agent.<br/>Give me a task. I'll build it.</p>
+      <div class="examples">
+        <div class="chip" onclick="useExample(this)">Build a REST API with FastAPI</div>
+        <div class="chip" onclick="useExample(this)">Create a web scraper</div>
+        <div class="chip" onclick="useExample(this)">Set up a Python project structure</div>
+        <div class="chip" onclick="useExample(this)">Write and run unit tests</div>
+        <div class="chip" onclick="useExample(this)">Build a CLI tool</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="input-area">
+    <div class="input-wrap">
+      <div class="corner tl"></div>
+      <div class="corner br"></div>
+      <textarea id="input" rows="1" placeholder="Give CLAW a task..."></textarea>
+    </div>
+    <button id="send">EXECUTE</button>
+  </div>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const inputEl    = document.getElementById('input');
+    const sendBtn    = document.getElementById('send');
+    const statusDot  = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+
+    let ws, typingEl = null;
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen  = () => { statusDot.classList.add('online'); statusText.textContent = 'ONLINE'; };
+      ws.onclose = () => { statusDot.classList.remove('online'); statusText.textContent = 'RECONNECTING'; setTimeout(connect, 3000); };
+      ws.onmessage = ({ data }) => {
+        removeTyping();
+        if (data === '__DONE__') { sendBtn.disabled = false; sendBtn.textContent = 'EXECUTE'; return; }
+        addMessage(data, data.startsWith('⚡') ? 'tool' : 'agent');
+      };
+    }
+
+    function addMessage(text, role) {
+      document.querySelector('.welcome')?.remove();
+      const wrap  = document.createElement('div');
+      wrap.className = `msg-wrap ${role}`;
+      const label = document.createElement('div');
+      label.className = 'msg-label';
+      label.textContent = role === 'user' ? 'YOU' : role === 'tool' ? 'TOOL CALL' : 'CLAW';
+      const msg   = document.createElement('div');
+      msg.className = 'msg';
+      msg.textContent = text;
+      wrap.append(label, msg);
+      messagesEl.appendChild(wrap);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function showTyping() {
+      typingEl = document.createElement('div');
+      typingEl.className = 'msg-wrap agent';
+      typingEl.innerHTML = `<div class="msg-label">CLAW</div><div class="typing"><span></span><span></span><span></span></div>`;
+      messagesEl.appendChild(typingEl);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function removeTyping() { typingEl?.remove(); typingEl = null; }
+
+    function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+      addMessage(text, 'user');
+      ws.send(text);
+      inputEl.value = '';
+      inputEl.style.height = 'auto';
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'WORKING...';
+      showTyping();
+    }
+
+    function useExample(el) { inputEl.value = el.textContent; inputEl.focus(); }
+
+    // TOOL TOOLTIPS
+    const TOOLS_INFO = {
+      FILE_OPS:  { desc: 'Read, write, delete, and move files on the server filesystem.', examples: ['Write a config.json file', 'Read the contents of app.py', 'Delete all .pyc files'] },
+      SHELL:     { desc: 'Execute any shell command — npm, pip, curl, bash scripts, and more.', examples: ['Run npm install', 'Execute a bash script', 'Check disk usage with df -h'] },
+      GIT:       { desc: 'Full git version control — init, commit, push, pull, branch, and more.', examples: ['Initialise a git repo', 'Commit all changes with a message', 'Push to origin main'] },
+      DOCKER:    { desc: 'Build, run, and manage Docker containers and images.', examples: ['Build a Docker image for this app', 'Run the container on port 3000', 'List all running containers'] },
+      TERRAFORM: { desc: 'Provision and manage cloud infrastructure as code.', examples: ['Init and plan a Terraform config', 'Apply infrastructure changes', 'Destroy a staging environment'] },
+      HTTP:      { desc: 'Make HTTP requests to external APIs — GET, POST, PUT, DELETE.', examples: ['Fetch data from a public API', 'POST JSON to an endpoint', 'Check if a URL is reachable'] },
+      PYTEST:    { desc: 'Run pytest test suites and return detailed pass/fail results.', examples: ['Run all tests in the tests/ folder', 'Run a specific test file', 'Show only failed tests'] },
+      PIP:       { desc: 'Install Python packages dynamically during task execution.', examples: ['Install requests and beautifulsoup4', 'Install the latest version of fastapi', 'Install packages from requirements.txt'] },
+      ENV_CONFIG:{ desc: 'Read and write .env files for environment configuration.', examples: ['Create a .env file with DB credentials', 'Read current environment variables', 'Add a new API key to .env'] },
+      SEARCH:    { desc: 'Search for text patterns across all files in the project recursively.', examples: ['Find all TODO comments in the codebase', 'Search for a function name across files', 'Find all files importing a module'] },
+    };
+
+    const tooltip    = document.getElementById('tooltip');
+    const tipTitle   = document.getElementById('tooltip-title');
+    const tipDesc    = document.getElementById('tooltip-desc');
+    const tipExamples = document.getElementById('tooltip-examples');
+    let hideTimer;
+
+    document.querySelectorAll('.tool-tag').forEach(tag => {
+      tag.addEventListener('click', (e) => {
+        const key  = tag.dataset.tool;
+        const info = TOOLS_INFO[key];
+        if (!info) return;
+
+        tipTitle.textContent = key;
+        tipDesc.textContent  = info.desc;
+        tipExamples.innerHTML = info.examples.map(ex =>
+          `<div class="tooltip-example" onclick="useExampleText('${ex}')">${ex}</div>`
+        ).join('');
+
+        const rect = tag.getBoundingClientRect();
+        let left = rect.left;
+        let top  = rect.bottom + 6;
+        if (left + 260 > window.innerWidth) left = window.innerWidth - 270;
+        tooltip.style.left = left + 'px';
+        tooltip.style.top  = top  + 'px';
+        tooltip.classList.add('show');
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.tool-tag') && !e.target.closest('.tooltip')) {
+        tooltip.classList.remove('show');
+      }
+    });
+
+    function useExampleText(text) {
+      inputEl.value = text;
+      inputEl.focus();
+      tooltip.classList.remove('show');
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+    inputEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+    inputEl.addEventListener('input', () => { inputEl.style.height = 'auto'; inputEl.style.height = Math.min(inputEl.scrollHeight, 120) + 'px'; });
+
+    connect();
+  </script>
+</body>
+</html>
