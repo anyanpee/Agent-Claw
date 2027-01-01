@@ -13,6 +13,12 @@ from agent_claw import TOOLS_MAP, TOOLS_SCHEMA, SYSTEM_INSTRUCTION, LM_STUDIO_UR
 
 client = OpenAI(base_url=LM_STUDIO_URL, api_key="lm-studio")
 
+LANG_MAP = {
+    "tf": "hcl", "py": "python", "js": "javascript", "ts": "typescript",
+    "sh": "bash", "yml": "yaml", "yaml": "yaml", "json": "json",
+    "html": "html", "css": "css", "md": "markdown"
+}
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await websocket.accept()
@@ -46,6 +52,8 @@ async def websocket_endpoint(websocket: WebSocket):
                     await websocket.send_text(msg.content)
 
                 if not msg.tool_calls:
+                    if not msg.content:
+                        await websocket.send_text("✅ Done.")
                     await websocket.send_text("__DONE__")
                     break
 
@@ -55,6 +63,15 @@ async def websocket_endpoint(websocket: WebSocket):
                     tool_args = json.loads(call.function.arguments)
                     await websocket.send_text(f"⚡ {tool_name}({', '.join(f'{k}={repr(v)[:30]}' for k, v in tool_args.items())})")
                     result_str = TOOLS_MAP[tool_name](**tool_args) if tool_name in TOOLS_MAP else f"Error: Tool '{tool_name}' not registered."
+
+                    # Auto-show file contents after write_file
+                    if tool_name == "write_file" and result_str.startswith("Success"):
+                        filename = tool_args.get("filename", "")
+                        content = tool_args.get("content", "")
+                        ext = filename.rsplit(".", 1)[-1] if "." in filename else "plaintext"
+                        lang = LANG_MAP.get(ext, ext)
+                        await websocket.send_text(f"**`{filename}`**\n```{lang}\n{content}\n```")
+
                     tool_results.append({
                         "role": "tool",
                         "tool_call_id": call.id,
