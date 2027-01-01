@@ -429,7 +429,7 @@
     const statusDot  = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
 
-    let ws, typingRow = null;
+    let ws, typingRow = null, currentAgentRow = null;
 
     // Render markdown with code block enhancements
     function renderMarkdown(text) {
@@ -467,43 +467,51 @@
       });
     }
 
-    function addMessage(text, role) {
+    function addUserMessage(text) {
       document.getElementById('welcome')?.remove();
-
       const row = document.createElement('div');
-      row.className = `msg-row ${role === 'tool' ? 'tool-row' : role}`;
-
-      const inner = document.createElement('div');
-      inner.className = 'msg-inner';
-
-      const avatar = document.createElement('div');
-      avatar.className = `avatar ${role}-av`;
-      avatar.textContent = role === 'user' ? 'U' : role === 'tool' ? '⚡' : '🤖';
-
-      const content = document.createElement('div');
-      content.className = 'msg-content';
-
-      const name = document.createElement('div');
-      name.className = `msg-name ${role}-name`;
-      name.textContent = role === 'user' ? 'You' : role === 'tool' ? text : 'Agent Claw';
-
-      const body = document.createElement('div');
-
-      if (role === 'tool') {
-        body.innerHTML = `<span class="tool-call">${text}</span>`;
-      } else if (role === 'agent') {
-        body.className = 'md-body';
-        body.innerHTML = renderMarkdown(text);
-      } else {
-        body.style.cssText = 'white-space: pre-wrap; word-break: break-word;';
-        body.textContent = text;
-      }
-
-      content.append(name);
-      if (role !== 'tool') content.append(body);
-      inner.append(avatar, content);
-      row.appendChild(inner);
+      row.className = 'msg-row user';
+      row.innerHTML = `<div class="msg-inner">
+        <div class="avatar user-av">U</div>
+        <div class="msg-content">
+          <div class="msg-name user-name">You</div>
+          <div style="white-space:pre-wrap;word-break:break-word">${text}</div>
+        </div></div>`;
       messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function getOrCreateAgentRow() {
+      if (currentAgentRow) return currentAgentRow;
+      document.getElementById('welcome')?.remove();
+      const row = document.createElement('div');
+      row.className = 'msg-row agent';
+      row.innerHTML = `<div class="msg-inner">
+        <div class="avatar agent-av">🤖</div>
+        <div class="msg-content">
+          <div class="msg-name agent-name">Agent Claw</div>
+          <div class="tool-calls-list"></div>
+          <div class="md-body response-body"></div>
+        </div></div>`;
+      messagesEl.appendChild(row);
+      currentAgentRow = row;
+      return row;
+    }
+
+    function addToolCall(text) {
+      const row = getOrCreateAgentRow();
+      const list = row.querySelector('.tool-calls-list');
+      const badge = document.createElement('div');
+      badge.style.cssText = 'margin-bottom:6px';
+      badge.innerHTML = `<span class="tool-call">${text}</span>`;
+      list.appendChild(badge);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function addAgentResponse(text) {
+      const row = getOrCreateAgentRow();
+      const body = row.querySelector('.response-body');
+      body.innerHTML = renderMarkdown(text);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
@@ -529,19 +537,19 @@
       ws = new WebSocket(`${proto}://${location.host}/ws`);
       ws.onopen  = () => { statusDot.classList.add('online'); statusText.textContent = 'Connected'; };
       ws.onclose = () => { statusDot.classList.remove('online'); statusText.textContent = 'Reconnecting...'; setTimeout(connect, 3000); };
-      ws.onerror = () => { removeTyping(); sendBtn.disabled = false; addMessage('Connection error — check server logs.', 'agent'); };
+      ws.onerror = () => { removeTyping(); sendBtn.disabled = false; addAgentResponse('Connection error — check server logs.'); currentAgentRow = null; };
       ws.onmessage = ({ data }) => {
         removeTyping();
-        if (data === '__DONE__') { sendBtn.disabled = false; return; }
-        if (data.startsWith('__ERROR__:')) { addMessage(data.replace('__ERROR__:', '⚠️ '), 'agent'); sendBtn.disabled = false; return; }
-        addMessage(data, data.startsWith('⚡') ? 'tool' : 'agent');
+        if (data === '__DONE__') { sendBtn.disabled = false; currentAgentRow = null; return; }
+        if (data.startsWith('__ERROR__:')) { addAgentResponse(data.replace('__ERROR__:', '⚠️ ')); sendBtn.disabled = false; currentAgentRow = null; return; }
+        if (data.startsWith('⚡')) { addToolCall(data); } else { addAgentResponse(data); }
       };
     }
 
     function sendMessage() {
       const text = inputEl.value.trim();
       if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
-      addMessage(text, 'user');
+      addUserMessage(text);
       ws.send(text);
       inputEl.value = '';
       inputEl.style.height = 'auto';
