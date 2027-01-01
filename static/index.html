@@ -511,7 +511,9 @@
     function addAgentResponse(text) {
       const row = getOrCreateAgentRow();
       const body = row.querySelector('.response-body');
-      body.innerHTML = renderMarkdown(text);
+      const chunk = document.createElement('div');
+      chunk.innerHTML = renderMarkdown(text);
+      body.appendChild(chunk);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
