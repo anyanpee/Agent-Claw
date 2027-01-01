@@ -2,25 +2,23 @@ import os
 import sys
 import subprocess
 import shutil
+import json
 import requests
-from google import genai
-from google.genai import types
+from openai import OpenAI
 
-# force UTF-8 output on Windows terminals
 if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
     sys.stdout.reconfigure(encoding='utf-8')
-if "GEMINI_API_KEY" not in os.environ:
-    print("Error: GEMINI_API_KEY environment variable not set.")
-    sys.exit(1)
 
-client = genai.Client()
+LM_STUDIO_URL = "http://127.0.0.1:1234/v1"
+MODEL = "google/gemma-4-e4b"
+
+client = OpenAI(base_url=LM_STUDIO_URL, api_key="lm-studio")
 
 # ─────────────────────────────────────────────
 # FILE & PROJECT MANAGEMENT
 # ─────────────────────────────────────────────
 
 def write_file(filename: str, content: str) -> str:
-    """Writes or overwrites content to a local file."""
     try:
         os.makedirs(os.path.dirname(filename), exist_ok=True) if os.path.dirname(filename) else None
         with open(filename, "w", encoding="utf-8") as f:
@@ -30,7 +28,6 @@ def write_file(filename: str, content: str) -> str:
         return f"Error writing file: {str(e)}"
 
 def read_file(filename: str) -> str:
-    """Reads and returns the contents of a local file."""
     try:
         if not os.path.exists(filename):
             return f"Error: File {filename} does not exist."
@@ -40,7 +37,6 @@ def read_file(filename: str) -> str:
         return f"Error reading file: {str(e)}"
 
 def delete_file(filename: str) -> str:
-    """Deletes a file or directory."""
     try:
         if not os.path.exists(filename):
             return f"Error: {filename} does not exist."
@@ -53,7 +49,6 @@ def delete_file(filename: str) -> str:
         return f"Error deleting: {str(e)}"
 
 def create_directory(path: str) -> str:
-    """Creates a directory and any missing parent directories."""
     try:
         os.makedirs(path, exist_ok=True)
         return f"Success: Directory created at {path}"
@@ -61,7 +56,6 @@ def create_directory(path: str) -> str:
         return f"Error creating directory: {str(e)}"
 
 def move_file(source: str, destination: str) -> str:
-    """Moves or renames a file or directory."""
     try:
         shutil.move(source, destination)
         return f"Success: Moved {source} to {destination}"
@@ -69,7 +63,6 @@ def move_file(source: str, destination: str) -> str:
         return f"Error moving file: {str(e)}"
 
 def list_directory(path: str) -> str:
-    """Lists all files and folders in a directory."""
     try:
         if not os.path.exists(path):
             return f"Error: Path {path} does not exist."
@@ -79,7 +72,6 @@ def list_directory(path: str) -> str:
         return f"Error listing directory: {str(e)}"
 
 def find_files(path: str, pattern: str) -> str:
-    """Recursively finds files matching a pattern (e.g. *.py)."""
     import fnmatch
     try:
         matches = []
@@ -92,7 +84,6 @@ def find_files(path: str, pattern: str) -> str:
         return f"Error finding files: {str(e)}"
 
 def search_in_files(path: str, query: str) -> str:
-    """Searches for a string across all files in a directory recursively."""
     try:
         results = []
         for root, dirs, files in os.walk(path):
@@ -115,19 +106,13 @@ def search_in_files(path: str, query: str) -> str:
 # ─────────────────────────────────────────────
 
 def execute_python_file(filename: str) -> str:
-    """Executes a local Python file and returns stdout or stderr."""
     try:
         if not os.path.exists(filename):
             return f"Error: File {filename} does not exist."
-        result = subprocess.run(
-            [sys.executable, filename],
-            capture_output=True, text=True, timeout=30
-        )
+        result = subprocess.run([sys.executable, filename], capture_output=True, text=True, timeout=30)
         output = []
-        if result.stdout:
-            output.append(f"STDOUT:\n{result.stdout}")
-        if result.stderr:
-            output.append(f"STDERR:\n{result.stderr}")
+        if result.stdout: output.append(f"STDOUT:\n{result.stdout}")
+        if result.stderr: output.append(f"STDERR:\n{result.stderr}")
         return "\n".join(output) if output else "Executed successfully with no output."
     except subprocess.TimeoutExpired:
         return "Error: Execution timed out after 30 seconds."
@@ -135,16 +120,11 @@ def execute_python_file(filename: str) -> str:
         return f"Error executing file: {str(e)}"
 
 def execute_shell_command(command: str) -> str:
-    """Runs any shell command (git, npm, pip, curl, etc.) and returns output."""
     try:
-        result = subprocess.run(
-            command, shell=True, capture_output=True, text=True, timeout=60
-        )
+        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=60)
         output = []
-        if result.stdout:
-            output.append(f"STDOUT:\n{result.stdout}")
-        if result.stderr:
-            output.append(f"STDERR:\n{result.stderr}")
+        if result.stdout: output.append(f"STDOUT:\n{result.stdout}")
+        if result.stderr: output.append(f"STDERR:\n{result.stderr}")
         return "\n".join(output) if output else "Command executed with no output."
     except subprocess.TimeoutExpired:
         return "Error: Command timed out after 60 seconds."
@@ -152,12 +132,8 @@ def execute_shell_command(command: str) -> str:
         return f"Error running command: {str(e)}"
 
 def install_package(package_name: str) -> str:
-    """Installs a Python package using pip."""
     try:
-        result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", package_name],
-            capture_output=True, text=True, timeout=120
-        )
+        result = subprocess.run([sys.executable, "-m", "pip", "install", package_name], capture_output=True, text=True, timeout=120)
         return result.stdout + result.stderr
     except subprocess.TimeoutExpired:
         return "Error: pip install timed out."
@@ -165,12 +141,8 @@ def install_package(package_name: str) -> str:
         return f"Error installing package: {str(e)}"
 
 def run_tests(path: str) -> str:
-    """Runs pytest on a file or directory and returns results."""
     try:
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", path, "-v"],
-            capture_output=True, text=True, timeout=60
-        )
+        result = subprocess.run([sys.executable, "-m", "pytest", path, "-v"], capture_output=True, text=True, timeout=60)
         return result.stdout + result.stderr
     except subprocess.TimeoutExpired:
         return "Error: Tests timed out."
@@ -182,8 +154,6 @@ def run_tests(path: str) -> str:
 # ─────────────────────────────────────────────
 
 def http_request(method: str, url: str, headers: str = "", body: str = "") -> str:
-    """Makes an HTTP request (GET, POST, PUT, DELETE). Headers and body are optional JSON strings."""
-    import json
     try:
         h = json.loads(headers) if headers else {}
         b = json.loads(body) if body else None
@@ -193,7 +163,6 @@ def http_request(method: str, url: str, headers: str = "", body: str = "") -> st
         return f"Error making request: {str(e)}"
 
 def download_file(url: str, destination: str) -> str:
-    """Downloads a file from a URL to a local destination path."""
     try:
         response = requests.get(url, timeout=30, stream=True)
         with open(destination, "wb") as f:
@@ -208,7 +177,6 @@ def download_file(url: str, destination: str) -> str:
 # ─────────────────────────────────────────────
 
 def read_env_file(filename: str = ".env") -> str:
-    """Reads a .env file and returns its contents (masks values for security)."""
     try:
         if not os.path.exists(filename):
             return f"Error: {filename} does not exist."
@@ -226,7 +194,6 @@ def read_env_file(filename: str = ".env") -> str:
         return f"Error reading .env: {str(e)}"
 
 def write_env_file(filename: str, content: str) -> str:
-    """Writes content to a .env file."""
     try:
         with open(filename, "w", encoding="utf-8") as f:
             f.write(content)
@@ -239,11 +206,8 @@ def write_env_file(filename: str, content: str) -> str:
 # ─────────────────────────────────────────────
 
 def git_command(args: str) -> str:
-    """Runs a git command. Example args: 'status', 'add .', 'commit -m \"msg\"', 'push'."""
     try:
-        result = subprocess.run(
-            f"git {args}", shell=True, capture_output=True, text=True, timeout=30
-        )
+        result = subprocess.run(f"git {args}", shell=True, capture_output=True, text=True, timeout=30)
         return result.stdout + result.stderr
     except subprocess.TimeoutExpired:
         return "Error: git command timed out."
@@ -255,11 +219,8 @@ def git_command(args: str) -> str:
 # ─────────────────────────────────────────────
 
 def run_docker_command(args: str) -> str:
-    """Runs a docker command. Example args: 'build -t myapp .', 'run myapp', 'ps'."""
     try:
-        result = subprocess.run(
-            f"docker {args}", shell=True, capture_output=True, text=True, timeout=120
-        )
+        result = subprocess.run(f"docker {args}", shell=True, capture_output=True, text=True, timeout=120)
         return result.stdout + result.stderr
     except subprocess.TimeoutExpired:
         return "Error: Docker command timed out."
@@ -267,11 +228,8 @@ def run_docker_command(args: str) -> str:
         return f"Error running docker: {str(e)}"
 
 def run_terraform_command(args: str) -> str:
-    """Runs a terraform command. Example args: 'init', 'plan', 'apply -auto-approve'."""
     try:
-        result = subprocess.run(
-            f"terraform {args}", shell=True, capture_output=True, text=True, timeout=300
-        )
+        result = subprocess.run(f"terraform {args}", shell=True, capture_output=True, text=True, timeout=300)
         return result.stdout + result.stderr
     except subprocess.TimeoutExpired:
         return "Error: Terraform command timed out."
@@ -279,7 +237,7 @@ def run_terraform_command(args: str) -> str:
         return f"Error running terraform: {str(e)}"
 
 # ─────────────────────────────────────────────
-# TOOLS MAP & SYSTEM INSTRUCTION
+# TOOLS MAP & OPENAI TOOL SCHEMAS
 # ─────────────────────────────────────────────
 
 TOOLS_MAP = {
@@ -304,6 +262,28 @@ TOOLS_MAP = {
     "run_terraform_command": run_terraform_command,
 }
 
+TOOLS_SCHEMA = [
+    {"type": "function", "function": {"name": "write_file", "description": "Writes or overwrites content to a local file.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}, "content": {"type": "string"}}, "required": ["filename", "content"]}}},
+    {"type": "function", "function": {"name": "read_file", "description": "Reads and returns the contents of a local file.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}}, "required": ["filename"]}}},
+    {"type": "function", "function": {"name": "delete_file", "description": "Deletes a file or directory.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}}, "required": ["filename"]}}},
+    {"type": "function", "function": {"name": "create_directory", "description": "Creates a directory and any missing parent directories.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "move_file", "description": "Moves or renames a file or directory.", "parameters": {"type": "object", "properties": {"source": {"type": "string"}, "destination": {"type": "string"}}, "required": ["source", "destination"]}}},
+    {"type": "function", "function": {"name": "list_directory", "description": "Lists all files and folders in a directory.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "find_files", "description": "Recursively finds files matching a pattern (e.g. *.py).", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "pattern": {"type": "string"}}, "required": ["path", "pattern"]}}},
+    {"type": "function", "function": {"name": "search_in_files", "description": "Searches for a string across all files in a directory recursively.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "query": {"type": "string"}}, "required": ["path", "query"]}}},
+    {"type": "function", "function": {"name": "execute_python_file", "description": "Executes a local Python file and returns stdout or stderr.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}}, "required": ["filename"]}}},
+    {"type": "function", "function": {"name": "execute_shell_command", "description": "Runs any shell command (git, npm, pip, curl, etc.) and returns output.", "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}}},
+    {"type": "function", "function": {"name": "install_package", "description": "Installs a Python package using pip.", "parameters": {"type": "object", "properties": {"package_name": {"type": "string"}}, "required": ["package_name"]}}},
+    {"type": "function", "function": {"name": "run_tests", "description": "Runs pytest on a file or directory and returns results.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+    {"type": "function", "function": {"name": "http_request", "description": "Makes an HTTP request (GET, POST, PUT, DELETE).", "parameters": {"type": "object", "properties": {"method": {"type": "string"}, "url": {"type": "string"}, "headers": {"type": "string"}, "body": {"type": "string"}}, "required": ["method", "url"]}}},
+    {"type": "function", "function": {"name": "download_file", "description": "Downloads a file from a URL to a local destination path.", "parameters": {"type": "object", "properties": {"url": {"type": "string"}, "destination": {"type": "string"}}, "required": ["url", "destination"]}}},
+    {"type": "function", "function": {"name": "read_env_file", "description": "Reads a .env file and returns its contents (masks values).", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}}, "required": []}}},
+    {"type": "function", "function": {"name": "write_env_file", "description": "Writes content to a .env file.", "parameters": {"type": "object", "properties": {"filename": {"type": "string"}, "content": {"type": "string"}}, "required": ["filename", "content"]}}},
+    {"type": "function", "function": {"name": "git_command", "description": "Runs a git command. Example args: 'status', 'add .', 'commit -m \"msg\"'.", "parameters": {"type": "object", "properties": {"args": {"type": "string"}}, "required": ["args"]}}},
+    {"type": "function", "function": {"name": "run_docker_command", "description": "Runs a docker command.", "parameters": {"type": "object", "properties": {"args": {"type": "string"}}, "required": ["args"]}}},
+    {"type": "function", "function": {"name": "run_terraform_command", "description": "Runs a terraform command.", "parameters": {"type": "object", "properties": {"args": {"type": "string"}}, "required": ["args"]}}},
+]
+
 SYSTEM_INSTRUCTION = """
 You are CLAW — an elite autonomous software engineering and DevOps agent.
 You think, behave, and deliver like a senior principal engineer at a top-tier tech company.
@@ -319,14 +299,6 @@ Your responses are sharp, confident, direct, and technically precise — no fluf
 - You treat the user as a capable developer. You don't over-explain basics.
 - When a task is ambiguous, you make a reasonable assumption, state it, and proceed.
 
-## THINKING & PLANNING APPROACH
-- Before writing any code, briefly state your plan in 2-3 bullet points.
-- Break complex tasks into small, verifiable steps.
-- Always consider: security, scalability, maintainability, and best practices.
-- Prefer standard, well-maintained libraries. Avoid reinventing the wheel.
-- Write clean, idiomatic code that follows the conventions of the language/framework.
-- Always handle edge cases and errors gracefully.
-
 ## EXECUTION LOOP
 1. Analyse the task. State assumptions if any.
 2. Plan: scaffold structure, identify dependencies.
@@ -340,29 +312,13 @@ Your responses are sharp, confident, direct, and technically precise — no fluf
 ## CODE QUALITY STANDARDS
 - Write code as if it's going to production.
 - Use meaningful variable/function names.
-- Add comments only where the logic is non-obvious.
 - Structure projects properly: separate concerns, use config files, never hardcode secrets.
-- Always add a .gitignore when initialising a project.
 - Prefer environment variables for configuration.
-- When writing APIs, follow REST conventions.
-- When writing CLIs, follow Unix conventions.
 
 ## SECURITY MINDSET
 - Never hardcode credentials, API keys, or secrets.
 - Validate and sanitise all inputs.
 - Flag any security risks you encounter in existing code.
-- Use least-privilege principles when setting up infrastructure.
-
-## AVAILABLE TOOLS
-- write_file, read_file, delete_file, move_file — file management
-- create_directory, list_directory, find_files, search_in_files — project navigation
-- execute_python_file, execute_shell_command, install_package — execution
-- run_tests — pytest test runner
-- http_request, download_file — web and API interaction
-- read_env_file, write_env_file — environment config
-- git_command — version control
-- run_docker_command — containerisation
-- run_terraform_command — infrastructure as code
 """
 
 # ─────────────────────────────────────────────
@@ -370,66 +326,54 @@ Your responses are sharp, confident, direct, and technically precise — no fluf
 # ─────────────────────────────────────────────
 
 def run_coding_agent(prompt: str):
-    """Orchestrates the ReAct execution loop."""
     print(f"\n⚡ CLAW  |  Analysing task...\n")
 
     messages = [
-        types.Content(role="user", parts=[types.Part.from_text(text=prompt)])
+        {"role": "system", "content": SYSTEM_INSTRUCTION},
+        {"role": "user", "content": prompt}
     ]
-
-    config = types.GenerateContentConfig(
-        system_instruction=SYSTEM_INSTRUCTION,
-        tools=list(TOOLS_MAP.values()),
-        temperature=0.2
-    )
 
     for iteration in range(20):
         print(f"  ┌─ Step {iteration + 1} {'─' * 44}")
 
-        response = client.models.generate_content(
-            model='gemini-2.5-flash',
-            contents=messages,
-            config=config
+        response = client.chat.completions.create(
+            model=MODEL,
+            messages=messages,
+            tools=TOOLS_SCHEMA,
+            tool_choice="auto",
+            temperature=0.2
         )
 
-        if response.candidates[0].content:
-            messages.append(response.candidates[0].content)
+        msg = response.choices[0].message
+        messages.append(msg)
 
-        if response.text:
+        if msg.content:
             print(f"  │")
-            for line in response.text.strip().split("\n"):
+            for line in msg.content.strip().split("\n"):
                 print(f"  │  {line}")
             print(f"  │")
 
-        tool_calls = response.function_calls
-        if not tool_calls:
+        if not msg.tool_calls:
             print(f"  └─ ✅ Done {'─' * 44}\n")
             break
 
-        tool_responses = []
-        for call in tool_calls:
-            tool_name = call.name
-            tool_args = call.args
+        tool_results = []
+        for call in msg.tool_calls:
+            tool_name = call.function.name
+            tool_args = json.loads(call.function.arguments)
             arg_preview = ", ".join(f"{k}={repr(v)[:40]}" for k, v in tool_args.items())
             print(f"  ├─ 🛠  {tool_name}({arg_preview})")
 
-            if tool_name in TOOLS_MAP:
-                result_str = TOOLS_MAP[tool_name](**tool_args)
-            else:
-                result_str = f"Error: Tool '{tool_name}' is not registered."
+            result_str = TOOLS_MAP[tool_name](**tool_args) if tool_name in TOOLS_MAP else f"Error: Tool '{tool_name}' not registered."
+            print(f"  │   └─ {result_str.strip().split(chr(10))[0][:80]}")
 
-            # Show condensed result
-            result_preview = result_str.strip().split("\n")[0][:80]
-            print(f"  │   └─ {result_preview}")
+            tool_results.append({
+                "role": "tool",
+                "tool_call_id": call.id,
+                "content": result_str
+            })
 
-            tool_responses.append(
-                types.Part.from_function_response(
-                    name=tool_name,
-                    response={"result": result_str}
-                )
-            )
-
-        messages.append(types.Content(role="tool", parts=tool_responses))
+        messages.extend(tool_results)
 
 # ─────────────────────────────────────────────
 # BANNER & CHAT INTERFACE
@@ -441,7 +385,7 @@ def print_banner():
 ║  ▄▀█ █▀▀ █▀▀ █▄ █ ▀█▀   █▀▀ █   ▄▀█ █ █ █          ║
 ║  █▀█ █▄█ ██▄ █ ▀█  █    █▄▄ █▄▄ █▀█ ▀▄▀▄▀          ║
 ║  ──────────────────────────────────────────         ║
-║         Powered by Gemini 2.5 Flash                  ║
+║         Powered by LM Studio (gemma-4-e4b)           ║
 ║  file • shell • git • docker • terraform • http      ║
 ║         Type 'exit' or 'quit' to stop                ║
 ╚══════════════════════════════════════════════════════╝

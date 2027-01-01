@@ -333,7 +333,7 @@
       </div>
     </div>
     <div class="header-right">
-      <div class="model-tag">GEMINI 2.5 FLASH</div>
+      <div class="model-tag">LM STUDIO · GEMMA-4</div>
       <div class="status-pill">
         <div class="status-dot" id="statusDot"></div>
         <span id="statusText">OFFLINE</span>
@@ -397,9 +397,11 @@
       ws = new WebSocket(`${proto}://${location.host}/ws`);
       ws.onopen  = () => { statusDot.classList.add('online'); statusText.textContent = 'ONLINE'; };
       ws.onclose = () => { statusDot.classList.remove('online'); statusText.textContent = 'RECONNECTING'; setTimeout(connect, 3000); };
+      ws.onerror = (err) => { removeTyping(); sendBtn.disabled = false; sendBtn.textContent = 'EXECUTE'; addMessage('WebSocket error — check server logs.', 'agent'); };
       ws.onmessage = ({ data }) => {
         removeTyping();
         if (data === '__DONE__') { sendBtn.disabled = false; sendBtn.textContent = 'EXECUTE'; return; }
+        if (data.startsWith('__ERROR__:')) { addMessage(data.replace('__ERROR__:', '⚠ '), 'agent'); sendBtn.disabled = false; sendBtn.textContent = 'EXECUTE'; return; }
         addMessage(data, data.startsWith('⚡') ? 'tool' : 'agent');
       };
     }
