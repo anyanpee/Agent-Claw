@@ -1,42 +1,32 @@
-variable "aws_region" {
-  description = "AWS region to deploy resources"
-  type        = string
-  default     = "us-east-1"
-}
-
 variable "vpc_cidr_block" {
-  description = "CIDR block for the VPC"
-  type        = string
-  default     = "10.0.0.0/16"
+  description = "The CIDR block for the VPC."
+  type = string
 }
 
-variable "subnet_cidr_block" {
-  description = "CIDR block for the subnet"
-  type        = string
-  default     = "10.0.1.0/24"
+variable "public_subnet_cidrs" {
+  description = "List of CIDR blocks for public subnets."
+  type = list(string)
 }
 
-variable "availability_zone" {
-  description = "Availability Zone for the subnet"
-  type        = string
-  default     = "us-east-1a"
+variable "private_subnet_cidrs" {
+  description = "List of CIDR blocks for private subnets."
+  type = list(string)
 }
 
-variable "ami_id" {
-  description = "AMI ID for the EC2 instance (e.g., Amazon Linux 2 AMI)"
-  type        = string
-  default     = "ami-053b0d53c279acc90" # Example: Amazon Linux 2 AMI (HVM), SSD Volume Type
+variable "availability_zones" {
+  description = "List of availability zones to deploy resources into."
+  type = list(string)
+  default = []
 }
 
-variable "instance_type" {
-  description = "EC2 instance type"
-  type        = string
-  default     = "t2.micro"
+variable "enable_dns_support" {
+  description = "Enable DNS support in the VPC."
+  type = bool
+  default = true
 }
 
-variable "key_pair_name" {
-  description = "Name of the EC2 Key Pair to use"
-  type        = string
-  # IMPORTANT: Replace with an existing key pair name in your AWS account
-  # Example: default = "my-ec2-key"
+variable "enable_dns_hostnames" {
+  description = "Enable DNS hostnames in the VPC."
+  type = bool
+  default = true
 }

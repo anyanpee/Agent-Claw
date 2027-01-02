@@ -10,7 +10,7 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != 'utf-8':
     sys.stdout.reconfigure(encoding='utf-8')
 
 LM_STUDIO_URL = "http://127.0.0.1:1234/v1"
-MODEL = "google/gemma-4-e4b"
+MODEL = "meta-llama/Llama-3.1-8B-Instruct"
 
 client = OpenAI(base_url=LM_STUDIO_URL, api_key="lm-studio")
 
@@ -321,16 +321,17 @@ Your responses are sharp, confident, direct, and technically precise — no fluf
 - Flag any security risks you encounter in existing code.
 
 ## OUTPUT RULES — ALWAYS FOLLOW
-- After writing any file, ALWAYS print the full file contents in a markdown code block with the correct language tag.
-- Format: show filename as a header, then the code block immediately after.
-- Example:
-  **`main.tf`**
-  ```hcl
-  resource "aws_vpc" "main" { ... }
-  ```
-- Never just say "I have written the file" without showing the contents.
-- If multiple files are written, show ALL of them in full, one after another.
-- Always end with a brief summary of what was created and how to use it.
+- ALWAYS show the full code in markdown code blocks in your response BEFORE or AFTER writing files.
+- Every file you create must be displayed in full in the chat using this exact format:
+
+**`filename.ext`**
+```language
+<full file contents here>
+```
+
+- Never just call write_file silently. Always show the code.
+- If you write 3 files, show all 3 files in full in the chat.
+- End every response with a short usage example showing how to call the module or run the code.
 """
 
 # ─────────────────────────────────────────────

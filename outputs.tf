@@ -1,14 +1,14 @@
-output "instance_id" {
-  description = "ID of the EC2 instance"
-  value       = aws_instance.web.id
+output "vpc_id" {
+  description = "The ID of the VPC."
+  value = aws_vpc.main.id
 }
 
-output "public_ip" {
-  description = "Public IP address of the EC2 instance"
-  value       = aws_instance.web.public_ip
+output "public_subnet_ids" {
+  description = "List of IDs of the public subnets."
+  value = aws_subnet.public[*].id
 }
 
-output "public_dns" {
-  description = "Public DNS name of the EC2 instance"
-  value       = aws_instance.web.public_dns
+output "private_subnet_ids" {
+  description = "List of IDs of the private subnets."
+  value = aws_subnet.private[*].id
 }
